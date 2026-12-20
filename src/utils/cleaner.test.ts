@@ -432,6 +432,42 @@ describe("cleanText", () => {
       expect(cleanText("```ts\nconst x = 1;\n```\nAfter.")).toBe("```ts\nconst x = 1;\n```\nAfter.");
     });
 
+    it("keeps indentation in an indented fenced block split by blank lines", () => {
+      const block = [
+        "```python",
+        "class A:",
+        "    def f(self):",
+        "        return 1",
+        "",
+        "    def g(self):",
+        "        return 2",
+        "",
+        "    def h(self):",
+        "        return 3",
+        "```",
+      ];
+      // Terminal output indents the whole block, and the trailing spaces should still go.
+      const input = ["  Here:", "", ...block.map((line) => (line ? `  ${line}  ` : line)), "", "  Done."].join("\n");
+      expect(cleanText(input)).toBe(["Here:", "", ...block, "", "Done."].join("\n"));
+    });
+
+    it("does not join a prose line onto the fence that follows it", () => {
+      const input = "Run this\n```sh\nnpm i\n```";
+      expect(cleanText(input)).toBe(input);
+    });
+
+    it("does not treat inline code at the start of a line as a fence", () => {
+      expect(cleanText("```npm i``` installs it\n---\nthen run it.")).toBe("```npm i``` installs it then run it.");
+    });
+
+    it.each([
+      ["trailing pipe", "```sh\ncat log.txt |\n  grep error\n```"],
+      ["leading pipe", "```sh\ncat log.txt \\\n  | grep error\n```"],
+      ["YAML document separator", "```yaml\na: 1\n---\nb: 2\n```"],
+    ])("leaves a %s inside a fence untouched", (_name, input) => {
+      expect(cleanText(input)).toBe(input);
+    });
+
     it("joins soft-wrapped lines in later paragraphs when first paragraph has no leading indent", () => {
       expect(cleanText("No indent.\n\n  Indented\n  paragraph.")).toBe("No indent.\n\nIndented paragraph.");
     });
