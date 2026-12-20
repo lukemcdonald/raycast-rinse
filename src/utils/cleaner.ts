@@ -236,9 +236,6 @@ export function cleanText(input: string): string {
 export interface CleanResult {
   changed: boolean;
   cleaned: string;
-  cleanedLineCount: number;
-  original: string;
-  originalLineCount: number;
   reductionPercent: number;
 }
 
@@ -246,15 +243,6 @@ export function cleanWithStats(input: string): CleanResult {
   const cleaned = cleanText(input);
   const changed = cleaned !== input;
   const reductionPercent = input.length > 0 ? Math.round(((input.length - cleaned.length) / input.length) * 100) : 0;
-  const originalLineCount = input.split("\n").length;
-  const cleanedLineCount = cleaned.split("\n").length;
 
-  return {
-    changed,
-    cleaned,
-    cleanedLineCount,
-    original: input,
-    originalLineCount,
-    reductionPercent,
-  };
+  return { changed, cleaned, reductionPercent };
 }
