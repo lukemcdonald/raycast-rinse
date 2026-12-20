@@ -31,7 +31,10 @@ function useClipboardClean(): CleanResult | null {
 }
 
 function buildMarkdown(result: CleanResult): string {
-  return `\`\`\`\n${result.cleaned}\n\`\`\``;
+  // A closing fence must be at least as long as the opening one, so outrun any backticks in the text.
+  const longest = (result.cleaned.match(/`+/g) ?? []).reduce((max, run) => Math.max(max, run.length), 0);
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}\n${result.cleaned}\n${fence}`;
 }
 
 function CleanMetadata({ result }: { result: CleanResult }) {
