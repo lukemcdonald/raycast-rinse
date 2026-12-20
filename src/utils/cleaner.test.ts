@@ -108,6 +108,14 @@ describe("classifyLines", () => {
     it("drops a separator after pipe border stripping", () => {
       expect(classifyLines(["| --- |"])).toEqual([]);
     });
+
+    it("keeps lines with fewer than 3 separator chars", () => {
+      expect(classifyLines(["-", "**", "#"])).toEqual([
+        { content: "-", kind: "text" },
+        { content: "**", kind: "text" },
+        { content: "#", kind: "text" },
+      ]);
+    });
   });
 
   describe("pipe border stripping", () => {

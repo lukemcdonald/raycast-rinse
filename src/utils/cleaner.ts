@@ -8,8 +8,8 @@ const BOX_DRAWING_RE = /[\u2500-\u257F]/g;
 // Spinner / progress characters (Braille + common spinner frames)
 const SPINNER_RE = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⠁⠂⠄⡀⢀⠠⠐⠈]/g;
 
-// Lines that are purely decorative separators: only repeated ─ ═ - = ~ * # chars (3+)
-const SEPARATOR_LINE_RE = /^[\s\-=~*#─═━]+$/;
+// Lines that are purely decorative separators: 3+ of ─ ═ ━ - = ~ * #, spaces allowed between
+const SEPARATOR_LINE_RE = /^\s*(?:[-=~*#─═━]\s*){3,}$/;
 
 // Sentence-ending punctuation that signals a line should NOT be joined forward
 const SENTENCE_END_RE = /[.?!:]$/;
