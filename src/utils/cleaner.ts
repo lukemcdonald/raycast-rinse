@@ -30,8 +30,9 @@ const TRAILING_PIPE_RE = /[\s│|]+$/;
 // Indented non-list line (signals a code block that should not be joined)
 const INDENTED_LINE_RE = /^\s/;
 
-// Fenced code block delimiter (``` with optional language tag)
-const FENCE_RE = /^```/;
+// Fenced code block delimiter: ``` with optional language tag, up to 3 spaces of indent
+// (CommonMark). No backticks after the opener, so inline code like ```npm i``` isn't a fence.
+const FENCE_RE = /^ {0,3}```[^`]*$/;
 
 // Matches rows with 2+ columns — single-column rows (| content |) are ambiguous with terminal
 // borders and intentionally not matched. Unicode │ is stripped by BOX_DRAWING_RE before this
@@ -172,6 +173,7 @@ export function joinWrappedLines(lines: TaggedLine[]): string[] {
     const isClauseEnd = SENTENCE_END_RE.test(current);
     const hasCliFlags = current.includes(" -- ");
     const isNextListItem = next !== undefined && LIST_MARKER_RE.test(next.content);
+    const isNextFence = next !== undefined && FENCE_RE.test(next.content);
 
     const canJoin =
       current !== "" &&
@@ -182,7 +184,8 @@ export function joinWrappedLines(lines: TaggedLine[]): string[] {
       !hasCliFlags &&
       !isNextEmpty &&
       !isNextTableRow &&
-      !isNextListItem;
+      !isNextListItem &&
+      !isNextFence;
 
     if (canJoin && next !== undefined) {
       copy[i + 1] = {

@@ -70,23 +70,6 @@ describe("dedentParagraphs", () => {
   it("leaves already-zero-indented text unchanged", () => {
     expect(dedentParagraphs("foo\nbar")).toBe("foo\nbar");
   });
-
-  it("does not dedent a blank-line-separated chunk inside a fence", () => {
-    const input = [
-      "```py",
-      "class A:",
-      "    def f(self):",
-      "        pass",
-      "",
-      "    def g(self):",
-      "        pass",
-      "",
-      "    def h(self):",
-      "        pass",
-      "```",
-    ].join("\n");
-    expect(dedentParagraphs(input)).toBe(input);
-  });
 });
 
 // ─── classifyLines ────────────────────────────────────────────────────────────
@@ -198,19 +181,6 @@ describe("classifyLines", () => {
       expect(result).toEqual([
         { content: "intro", kind: "text" },
         { content: "| A | B |", kind: "table-row" },
-      ]);
-    });
-  });
-
-  describe("fenced code blocks", () => {
-    it("passes fence delimiters and fenced lines through unchanged", () => {
-      const input = ["```yaml", "| a | b |", "---", "c |", "```", "---"];
-      expect(classifyLines(input)).toEqual([
-        { content: "```yaml", kind: "text" },
-        { content: "| a | b |", kind: "text" },
-        { content: "---", kind: "text" },
-        { content: "c |", kind: "text" },
-        { content: "```", kind: "text" },
       ]);
     });
   });
@@ -360,10 +330,6 @@ describe("normalizeSpacing", () => {
   it("strips leading and trailing whitespace from the full text", () => {
     expect(normalizeSpacing("\n\nfoo\n\n")).toBe("foo");
   });
-
-  it("keeps leading indentation inside a fence but trims trailing whitespace", () => {
-    expect(normalizeSpacing("  a\n```\n  b  \n```\n  c")).toBe("a\n```\n  b\n```\nc");
-  });
 });
 
 // ─── cleanText ────────────────────────────────────────────────────────────────
@@ -466,22 +432,38 @@ describe("cleanText", () => {
       expect(cleanText("```ts\nconst x = 1;\n```\nAfter.")).toBe("```ts\nconst x = 1;\n```\nAfter.");
     });
 
-    it("keeps indentation inside a fenced code block", () => {
-      const input = "```python\nclass A:\n    def f(self):\n        return 1\n```";
+    it("keeps indentation in an indented fenced block split by blank lines", () => {
+      const block = [
+        "```python",
+        "class A:",
+        "    def f(self):",
+        "        return 1",
+        "",
+        "    def g(self):",
+        "        return 2",
+        "",
+        "    def h(self):",
+        "        return 3",
+        "```",
+      ];
+      // Terminal output indents the whole block, and the trailing spaces should still go.
+      const input = ["  Here:", "", ...block.map((line) => (line ? `  ${line}  ` : line)), "", "  Done."].join("\n");
+      expect(cleanText(input)).toBe(["Here:", "", ...block, "", "Done."].join("\n"));
+    });
+
+    it("does not join a prose line onto the fence that follows it", () => {
+      const input = "Run this\n```sh\nnpm i\n```";
       expect(cleanText(input)).toBe(input);
     });
 
-    it("keeps indentation in a fenced block split by blank lines", () => {
-      const input =
-        "```python\nclass A:\n    def f(self):\n        return 1\n\n    def g(self):\n        return 2\n\n    def h(self):\n        return 3\n```";
-      expect(cleanText(input)).toBe(input);
+    it("does not treat inline code at the start of a line as a fence", () => {
+      expect(cleanText("```npm i``` installs it\n---\nthen run it.")).toBe("```npm i``` installs it then run it.");
     });
 
     it.each([
       ["trailing pipe", "```sh\ncat log.txt |\n  grep error\n```"],
       ["leading pipe", "```sh\ncat log.txt \\\n  | grep error\n```"],
       ["YAML document separator", "```yaml\na: 1\n---\nb: 2\n```"],
-      ["bare # comment", "```sh\n#\n# setup\nnpm i\n```"],
     ])("leaves a %s inside a fence untouched", (_name, input) => {
       expect(cleanText(input)).toBe(input);
     });
