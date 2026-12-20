@@ -13,28 +13,21 @@ import {
   useNavigation,
 } from "@raycast/api";
 
-function useClipboardClean(): { result: CleanResult | null; loading: boolean } {
+// Stays null (loading view) when there is nothing to review; the HUD then closes the window.
+function useClipboardClean(): CleanResult | null {
   const [result, setResult] = useState<CleanResult | null>(null);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     readAndClean().then((outcome) => {
-      if (outcome.status === "empty") {
-        setLoading(false);
-        showHUD(HUD_EMPTY).then(() => closeMainWindow());
+      if (outcome.status === "cleaned") {
+        setResult(outcome.result);
         return;
       }
-      if (outcome.status === "unchanged") {
-        setLoading(false);
-        showHUD(HUD_UNCHANGED).then(() => closeMainWindow());
-        return;
-      }
-      setResult(outcome.result);
-      setLoading(false);
+      showHUD(outcome.status === "empty" ? HUD_EMPTY : HUD_UNCHANGED).then(() => closeMainWindow());
     });
   }, []);
 
-  return { result, loading };
+  return result;
 }
 
 function buildMarkdown(result: CleanResult): string {
@@ -69,21 +62,18 @@ function CleanActions({ onCopy }: { onCopy: () => void }) {
 }
 
 export default function CleanAndReview() {
-  const { result, loading } = useClipboardClean();
+  const result = useClipboardClean();
   const { pop } = useNavigation();
 
-  async function copyAndClose() {
-    if (!result) {
-      return;
-    }
+  if (!result) {
+    return <Detail isLoading />;
+  }
+
+  const copyAndClose = async () => {
     await Clipboard.copy(result.cleaned);
     pop();
     await showHUD(buildHudText(result.reductionPercent));
-  }
-
-  if (loading || !result) {
-    return <Detail isLoading />;
-  }
+  };
 
   return (
     <Detail

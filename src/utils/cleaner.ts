@@ -58,7 +58,8 @@ function dedent(text: string): string {
       continue;
     }
 
-    const indent = (line.match(/^( *)/) ?? ["", ""])[1].length;
+    // Count of leading spaces; the line is non-blank, so a non-space char always exists.
+    const indent = line.search(/[^ ]/);
 
     if (indent < minIndent) {
       minIndent = indent;
