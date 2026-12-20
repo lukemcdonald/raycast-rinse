@@ -77,6 +77,11 @@ function dedent(text: string): string {
   return lines.map((l) => l.slice(minIndent)).join("\n");
 }
 
+/** Fence state after `line`: a ``` delimiter flips it, any other line leaves it as is. */
+function toggleFence(line: string, inFence: boolean): boolean {
+  return FENCE_RE.test(line) ? !inFence : inFence;
+}
+
 // ─── Pipeline steps ───────────────────────────────────────────────────────────
 
 /** Strip ANSI/VT control sequences, box-drawing characters, and spinner glyphs. */
@@ -84,20 +89,47 @@ export function stripArtifacts(text: string): string {
   return stripVTControlCharacters(text).replace(BOX_DRAWING_RE, "").replace(SPINNER_RE, "");
 }
 
-/** Remove the minimum shared indent from each paragraph independently. */
+/**
+ * Remove the minimum shared indent from each paragraph independently. Blank lines inside a
+ * fenced code block don't split it, so the whole block is dedented as one unit.
+ */
 export function dedentParagraphs(text: string): string {
-  return text.split(/\n\n+/).map(dedent).join("\n\n");
+  const paragraphs: string[] = [];
+  let pending: string[] = [];
+  let inFence = false;
+
+  for (const chunk of text.split(/\n\n+/)) {
+    pending.push(chunk);
+    for (const line of chunk.split("\n")) inFence = toggleFence(line, inFence);
+    if (!inFence) {
+      paragraphs.push(pending.join("\n\n"));
+      pending = [];
+    }
+  }
+
+  if (pending.length > 0) paragraphs.push(pending.join("\n\n"));
+
+  return paragraphs.map(dedent).join("\n\n");
 }
 
 /**
  * Classify each line as a table row or regular text, stripping pipe borders and dropping
- * pure separator lines. Must run after stripArtifacts so box-drawing │ chars are already
- * gone and TABLE_ROW_RE only needs to match ASCII |.
+ * pure separator lines. Fence delimiters and lines inside a fence pass through unchanged.
+ * Must run after stripArtifacts so box-drawing │ chars are already gone and TABLE_ROW_RE
+ * only needs to match ASCII |.
  */
 export function classifyLines(lines: string[]): TaggedLine[] {
   const result: TaggedLine[] = [];
+  let inFence = false;
 
   for (const rawLine of lines) {
+    const wasInFence = inFence;
+    inFence = toggleFence(rawLine, inFence);
+    if (wasInFence || inFence) {
+      result.push({ content: rawLine, kind: "text" });
+      continue;
+    }
+
     if (TABLE_ROW_RE.test(rawLine)) {
       result.push({ content: rawLine, kind: "table-row" });
       continue;
@@ -129,21 +161,21 @@ export function joinWrappedLines(lines: TaggedLine[]): string[] {
     const { content: current, kind } = copy[i];
     const next = copy[i + 1];
 
-    const isFenceDelimiter = FENCE_RE.test(current);
-    if (isFenceDelimiter) inFence = !inFence;
+    const wasInFence = inFence;
+    inFence = toggleFence(current, inFence);
+    const isFenced = wasInFence || inFence;
 
     const isTableRow = kind === "table-row";
     const isNextTableRow = next?.kind === "table-row";
     const isNextEmpty = next === undefined || next.content === "";
-    const isIndentedCode = !isFenceDelimiter && INDENTED_LINE_RE.test(current) && !LIST_MARKER_RE.test(current);
+    const isIndentedCode = !isFenced && INDENTED_LINE_RE.test(current) && !LIST_MARKER_RE.test(current);
     const isClauseEnd = SENTENCE_END_RE.test(current);
     const hasCliFlags = current.includes(" -- ");
     const isNextListItem = next !== undefined && LIST_MARKER_RE.test(next.content);
 
     const canJoin =
       current !== "" &&
-      !inFence &&
-      !isFenceDelimiter &&
+      !isFenced &&
       !isIndentedCode &&
       !isTableRow &&
       !isClauseEnd &&
@@ -166,13 +198,20 @@ export function joinWrappedLines(lines: TaggedLine[]): string[] {
 }
 
 /**
- * Trim each line, collapse 3+ consecutive blank lines to 2, and strip
- * leading/trailing whitespace from the full text.
+ * Trim each line (only trailing whitespace inside a fence, so code keeps its indentation),
+ * collapse 3+ consecutive blank lines to 2, and strip leading/trailing whitespace from the
+ * full text.
  */
 export function normalizeSpacing(text: string): string {
+  let inFence = false;
+
   return text
     .split("\n")
-    .map((line) => line.trim())
+    .map((line) => {
+      const wasInFence = inFence;
+      inFence = toggleFence(line, inFence);
+      return wasInFence || inFence ? line.trimEnd() : line.trim();
+    })
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
