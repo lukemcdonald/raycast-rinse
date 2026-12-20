@@ -37,18 +37,6 @@
         "strip"
       ],
       "mode": "no-view"
-    },
-    {
-      "name": "clean-and-review",
-      "title": "Clean & Review",
-      "description": "Confirm the baby. Toss the bathwater.",
-      "keywords": [
-        "clean",
-        "clipboard",
-        "review",
-        "strip"
-      ],
-      "mode": "view"
     }
   ],
   "dependencies": {
@@ -57,7 +45,6 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
     "eslint": "^10.14.0",
     "fallow": "^3.40.0",
     "prettier": "^3.9.10",

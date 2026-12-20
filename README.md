@@ -54,12 +54,6 @@ Reads your clipboard, strips the noise, writes it back. Silent, instant, no wind
 
 Same as Clean & Copy, but skips the clipboard. The cleaned text lands directly where your cursor is. Copy from Claude, trigger the command, paste is already done.
 
-### Clean & Review
-
-Opens a preview of the cleaned result before you commit. The sidebar shows character counts, line counts, and reduction percentage. One action copies it to your clipboard when you're ready.
-
-> Confirm the baby. Toss the bathwater.
-
 ## What Gets Cleaned
 
 | Artifact                      | Example                                                                            |
@@ -88,4 +82,3 @@ Rinse is careful not to over-clean. It preserves:
 
 - Assign a hotkey to **Clean & Copy** (`Cmd+Shift+C`) to clean without opening Raycast.
 - Assign a hotkey to **Clean & Paste** (`Cmd+Shift+V`) to replace your paste with a clean paste.
-- Use **Clean & Review** when you want to see the diff before committing.

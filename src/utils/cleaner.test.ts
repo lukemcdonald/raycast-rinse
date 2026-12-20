@@ -615,17 +615,4 @@ describe("cleanWithStats", () => {
     const result = cleanWithStats("\x1b[32mhello\x1b[0m");
     expect(result.reductionPercent).toBe(64);
   });
-
-  it("preserves original in result", () => {
-    const input = "some text";
-    expect(cleanWithStats(input).original).toBe(input);
-  });
-
-  it("counts original and cleaned lines accurately", () => {
-    // Sentence-ending periods prevent joining → 2 lines after decoration removed
-    const input = "Line one.\n---\nLine two.";
-    const result = cleanWithStats(input);
-    expect(result.originalLineCount).toBe(3);
-    expect(result.cleanedLineCount).toBe(2); // decoration line removed
-  });
 });
