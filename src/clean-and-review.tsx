@@ -1,17 +1,7 @@
 import { useEffect, useState } from "react";
 import { type CleanResult } from "./utils/cleaner";
 import { HUD_EMPTY, HUD_UNCHANGED, buildHudText, readAndClean } from "./utils/clipboard";
-import {
-  Action,
-  ActionPanel,
-  Clipboard,
-  Color,
-  Detail,
-  Icon,
-  closeMainWindow,
-  showHUD,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Color, Detail, Icon, closeMainWindow, showHUD } from "@raycast/api";
 
 // Stays null (loading view) when there is nothing to review; the HUD then closes the window.
 function useClipboardClean(): CleanResult | null {
@@ -66,7 +56,6 @@ function CleanActions({ onCopy }: { onCopy: () => void }) {
 
 export default function CleanAndReview() {
   const result = useClipboardClean();
-  const { pop } = useNavigation();
 
   if (!result) {
     return <Detail isLoading />;
@@ -74,7 +63,6 @@ export default function CleanAndReview() {
 
   const copyAndClose = async () => {
     await Clipboard.copy(result.cleaned);
-    pop();
     await showHUD(buildHudText(result.reductionPercent));
   };
 
