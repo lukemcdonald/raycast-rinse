@@ -45,7 +45,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "26.6.12",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "fallow": "^3.40.0",
     "prettier": "^3.9.10",
     "skills-npm": "^4.1.0",
