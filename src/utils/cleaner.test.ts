@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  classifyLines,
-  cleanText,
-  cleanWithStats,
-  dedentParagraphs,
-  joinWrappedLines,
-  normalizeSpacing,
-  stripArtifacts,
-} from "./cleaner";
+
 import {
   claudeBuildError,
   claudeCodeExplanation,
@@ -18,20 +10,31 @@ import {
   claudeWithMarkdown,
   npmInstallOutput,
 } from "./__fixtures__/cleaner";
+import {
+  classifyLines,
+  cleanText,
+  cleanWithStats,
+  dedentParagraphs,
+  joinWrappedLines,
+  normalizeSpacing,
+  stripArtifacts,
+} from "./cleaner";
 
 // ─── stripArtifacts ───────────────────────────────────────────────────────────
 
 describe("stripArtifacts", () => {
   it("strips ANSI color codes", () => {
-    expect(stripArtifacts("\x1b[32mhello\x1b[0m")).toBe("hello");
+    expect(stripArtifacts("\u001B[32mhello\u001B[0m")).toBe("hello");
   });
 
   it("strips cursor movement sequences", () => {
-    expect(stripArtifacts("\x1b[2Aloading\x1b[K")).toBe("loading");
+    expect(stripArtifacts("\u001B[2Aloading\u001B[K")).toBe("loading");
   });
 
   it("strips bold and dim codes", () => {
-    expect(stripArtifacts("\x1b[1mbold\x1b[22m and \x1b[2mdim\x1b[22m")).toBe("bold and dim");
+    expect(
+      stripArtifacts("\u001B[1mbold\u001B[22m and \u001B[2mdim\u001B[22m")
+    ).toBe("bold and dim");
   });
 
   it("strips box-drawing characters", () => {
@@ -78,7 +81,9 @@ describe("classifyLines", () => {
   describe("table rows", () => {
     it("tags a two-column row as table-row", () => {
       const result = classifyLines(["| Name | Value |"]);
-      expect(result).toEqual([{ content: "| Name | Value |", kind: "table-row" }]);
+      expect(result).toEqual([
+        { content: "| Name | Value |", kind: "table-row" },
+      ]);
     });
 
     it("tags a multi-column row as table-row", () => {
@@ -151,7 +156,10 @@ describe("classifyLines", () => {
       // Simulates what a mixed paragraph looks like after dedentParagraphs: dedent can't
       // remove the quote block's indent because an unindented line shares its paragraph,
       // so classifyLines has to strip whatever indent is actually still there.
-      const result = classifyLines(["  ▎ two-space indent", "    ▎ four-space indent"]);
+      const result = classifyLines([
+        "  ▎ two-space indent",
+        "    ▎ four-space indent",
+      ]);
       expect(result).toEqual([
         { content: "two-space indent", kind: "text" },
         { content: "four-space indent", kind: "text" },
@@ -205,55 +213,84 @@ describe("classifyLines", () => {
 
 // ─── joinWrappedLines ─────────────────────────────────────────────────────────
 
-describe("joinWrappedLines", () => {
-  const text = (content: string) => ({ content, kind: "text" as const });
-  const tableRow = (content: string) => ({ content, kind: "table-row" as const });
+const text = (content: string) => ({ content, kind: "text" as const });
+const tableRow = (content: string) => ({
+  content,
+  kind: "table-row" as const,
+});
 
+describe("joinWrappedLines", () => {
   describe("basic joining", () => {
     it("joins two consecutive text lines", () => {
-      expect(joinWrappedLines([text("hello"), text("world")])).toEqual(["hello world"]);
+      expect(joinWrappedLines([text("hello"), text("world")])).toEqual([
+        "hello world",
+      ]);
     });
 
     it("trims leading whitespace from the continued line", () => {
-      expect(joinWrappedLines([text("foo"), text("  bar")])).toEqual(["foo bar"]);
+      expect(joinWrappedLines([text("foo"), text("  bar")])).toEqual([
+        "foo bar",
+      ]);
     });
 
     it("chains multiple soft-wrapped lines into one", () => {
-      expect(joinWrappedLines([text("a"), text("b"), text("c")])).toEqual(["a b c"]);
+      expect(joinWrappedLines([text("a"), text("b"), text("c")])).toEqual([
+        "a b c",
+      ]);
     });
   });
 
   describe("sentence boundaries", () => {
     it("does not join across a period", () => {
-      expect(joinWrappedLines([text("First."), text("Second.")])).toEqual(["First.", "Second."]);
+      expect(joinWrappedLines([text("First."), text("Second.")])).toEqual([
+        "First.",
+        "Second.",
+      ]);
     });
 
     it("does not join across a question mark", () => {
-      expect(joinWrappedLines([text("Done?"), text("Yes.")])).toEqual(["Done?", "Yes."]);
+      expect(joinWrappedLines([text("Done?"), text("Yes.")])).toEqual([
+        "Done?",
+        "Yes.",
+      ]);
     });
 
     it("does not join across an exclamation mark", () => {
-      expect(joinWrappedLines([text("Done!"), text("Next.")])).toEqual(["Done!", "Next."]);
+      expect(joinWrappedLines([text("Done!"), text("Next.")])).toEqual([
+        "Done!",
+        "Next.",
+      ]);
     });
 
     it("does not join across a colon", () => {
-      expect(joinWrappedLines([text("Example:"), text("item")])).toEqual(["Example:", "item"]);
+      expect(joinWrappedLines([text("Example:"), text("item")])).toEqual([
+        "Example:",
+        "item",
+      ]);
     });
   });
 
   describe("list items", () => {
     it("does not join a dash list item onto the previous line", () => {
-      expect(joinWrappedLines([text("Options"), text("- one")])).toEqual(["Options", "- one"]);
+      expect(joinWrappedLines([text("Options"), text("- one")])).toEqual([
+        "Options",
+        "- one",
+      ]);
     });
 
     it("does not join a numbered list item onto the previous line", () => {
-      expect(joinWrappedLines([text("Steps"), text("1. first")])).toEqual(["Steps", "1. first"]);
+      expect(joinWrappedLines([text("Steps"), text("1. first")])).toEqual([
+        "Steps",
+        "1. first",
+      ]);
     });
   });
 
   describe("empty lines", () => {
     it("does not join across an empty line", () => {
-      expect(joinWrappedLines([text("para one"), text(""), text("para two")])).toEqual(["para one", "", "para two"]);
+      expect(
+        joinWrappedLines([text("para one"), text(""), text("para two")])
+      ).toEqual(["para one", "", "para two"]);
     });
 
     it("does not join when next is undefined (last line)", () => {
@@ -263,18 +300,33 @@ describe("joinWrappedLines", () => {
 
   describe("table rows", () => {
     it("does not join a table row onto the previous line", () => {
-      expect(joinWrappedLines([text("intro"), tableRow("| A | B |")])).toEqual(["intro", "| A | B |"]);
+      expect(joinWrappedLines([text("intro"), tableRow("| A | B |")])).toEqual([
+        "intro",
+        "| A | B |",
+      ]);
     });
 
     it("does not join a text line onto a table row", () => {
-      expect(joinWrappedLines([tableRow("| A | B |"), text("footer")])).toEqual(["| A | B |", "footer"]);
+      expect(joinWrappedLines([tableRow("| A | B |"), text("footer")])).toEqual(
+        ["| A | B |", "footer"]
+      );
     });
   });
 
   describe("fenced code blocks", () => {
     it("does not join lines inside a fence", () => {
-      const lines = [text("```"), text("line one"), text("line two"), text("```")];
-      expect(joinWrappedLines(lines)).toEqual(["```", "line one", "line two", "```"]);
+      const lines = [
+        text("```"),
+        text("line one"),
+        text("line two"),
+        text("```"),
+      ];
+      expect(joinWrappedLines(lines)).toEqual([
+        "```",
+        "line one",
+        "line two",
+        "```",
+      ]);
     });
 
     it("does not join the opening fence delimiter with the next line", () => {
@@ -286,16 +338,20 @@ describe("joinWrappedLines", () => {
   describe("indented code lines", () => {
     it("does not join an indented line forward onto the next line", () => {
       // isIndentedCode guards the current line from joining forward, not the next line.
-      expect(joinWrappedLines([text("  const x = 1;"), text("  const y = 2;")])).toEqual([
-        "  const x = 1;",
-        "  const y = 2;",
-      ]);
+      expect(
+        joinWrappedLines([text("  const x = 1;"), text("  const y = 2;")])
+      ).toEqual(["  const x = 1;", "  const y = 2;"]);
     });
   });
 
   describe("CLI command lines", () => {
     it("does not join a line containing ' -- ' onto the next line", () => {
-      expect(joinWrappedLines([text("npm run build -- --skipLibCheck"), text("npm test -- --timeout 10000")])).toEqual([
+      expect(
+        joinWrappedLines([
+          text("npm run build -- --skipLibCheck"),
+          text("npm test -- --timeout 10000"),
+        ])
+      ).toEqual([
         "npm run build -- --skipLibCheck",
         "npm test -- --timeout 10000",
       ]);
@@ -386,7 +442,9 @@ describe("cleanText", () => {
 
     it("removes lines of repeated dashes, preserving break at sentence boundary", () => {
       // Sentence-ending period prevents joining → newline preserved
-      expect(cleanText("First sentence.\n---\nSecond sentence.")).toBe("First sentence.\nSecond sentence.");
+      expect(cleanText("First sentence.\n---\nSecond sentence.")).toBe(
+        "First sentence.\nSecond sentence."
+      );
     });
 
     it("strips box-drawing dash chars, leaving a blank line separator", () => {
@@ -417,27 +475,36 @@ describe("cleanText", () => {
     });
 
     it("preserves a table that follows a paragraph", () => {
-      const input = "Some intro text.\n\n| Name | Value |\n| ---- | ----- |\n| foo  | bar   |";
+      const input =
+        "Some intro text.\n\n| Name | Value |\n| ---- | ----- |\n| foo  | bar   |";
       expect(cleanText(input)).toBe(input);
     });
   });
 
   describe("line joining", () => {
     it("joins wrapped lines", () => {
-      expect(cleanText("This is a long\nline that wrapped")).toBe("This is a long line that wrapped");
+      expect(cleanText("This is a long\nline that wrapped")).toBe(
+        "This is a long line that wrapped"
+      );
     });
 
     it("does not join across sentence-ending period", () => {
-      expect(cleanText("First sentence.\nSecond sentence.")).toBe("First sentence.\nSecond sentence.");
+      expect(cleanText("First sentence.\nSecond sentence.")).toBe(
+        "First sentence.\nSecond sentence."
+      );
     });
 
     it("does not join indented (code) lines", () => {
       // Indentation prevents joining, but the final .trim() pass strips leading spaces
-      expect(cleanText("Example:\n  const x = 1;\n  const y = 2;")).toBe("Example:\nconst x = 1;\nconst y = 2;");
+      expect(cleanText("Example:\n  const x = 1;\n  const y = 2;")).toBe(
+        "Example:\nconst x = 1;\nconst y = 2;"
+      );
     });
 
     it("does not join the fence delimiter with the following line", () => {
-      expect(cleanText("```ts\nconst x = 1;\n```\nAfter.")).toBe("```ts\nconst x = 1;\n```\nAfter.");
+      expect(cleanText("```ts\nconst x = 1;\n```\nAfter.")).toBe(
+        "```ts\nconst x = 1;\n```\nAfter."
+      );
     });
 
     it("keeps indentation in an indented fenced block split by blank lines", () => {
@@ -455,8 +522,16 @@ describe("cleanText", () => {
         "```",
       ];
       // Terminal output indents the whole block, and the trailing spaces should still go.
-      const input = ["  Here:", "", ...block.map((line) => (line ? `  ${line}  ` : line)), "", "  Done."].join("\n");
-      expect(cleanText(input)).toBe(["Here:", "", ...block, "", "Done."].join("\n"));
+      const input = [
+        "  Here:",
+        "",
+        ...block.map((line) => (line ? `  ${line}  ` : line)),
+        "",
+        "  Done.",
+      ].join("\n");
+      expect(cleanText(input)).toBe(
+        ["Here:", "", ...block, "", "Done."].join("\n")
+      );
     });
 
     it("does not join a prose line onto the fence that follows it", () => {
@@ -465,7 +540,9 @@ describe("cleanText", () => {
     });
 
     it("does not treat inline code at the start of a line as a fence", () => {
-      expect(cleanText("```npm i``` installs it\n---\nthen run it.")).toBe("```npm i``` installs it then run it.");
+      expect(cleanText("```npm i``` installs it\n---\nthen run it.")).toBe(
+        "```npm i``` installs it then run it."
+      );
     });
 
     it.each([
@@ -477,7 +554,9 @@ describe("cleanText", () => {
     });
 
     it("joins soft-wrapped lines in later paragraphs when first paragraph has no leading indent", () => {
-      expect(cleanText("No indent.\n\n  Indented\n  paragraph.")).toBe("No indent.\n\nIndented paragraph.");
+      expect(cleanText("No indent.\n\n  Indented\n  paragraph.")).toBe(
+        "No indent.\n\nIndented paragraph."
+      );
     });
 
     it("strips uniform leading indent and joins soft-wrapped lines", () => {
@@ -488,7 +567,7 @@ describe("cleanText", () => {
         "  raycast/extensions automatically.",
       ].join("\n");
       expect(cleanText(input)).toBe(
-        "npm run publish\n\nIt will pull contributions first, then open a GitHub auth prompt and create the PR in raycast/extensions automatically.",
+        "npm run publish\n\nIt will pull contributions first, then open a GitHub auth prompt and create the PR in raycast/extensions automatically."
       );
     });
   });
@@ -496,7 +575,7 @@ describe("cleanText", () => {
   describe("quote-bar blocks", () => {
     it("strips the indent-and-bar prefix, joins wrapped lines, and turns the bar-only line into a paragraph break", () => {
       expect(cleanText(claudeQuoteBarBlock)).toBe(
-        "Working the activation deep link (WEB-325 / AND-331). Verifying the assetlinks.json fingerprints is on WEB-325's scope list, and the agent review on the website PR flagged it as still unverified, so passing it your way since I can't check it from my side.\n\nThe website serves these:",
+        "Working the activation deep link (WEB-325 / AND-331). Verifying the assetlinks.json fingerprints is on WEB-325's scope list, and the agent review on the website PR flagged it as still unverified, so passing it your way since I can't check it from my side.\n\nThe website serves these:"
       );
     });
 
@@ -529,7 +608,7 @@ describe("cleanText", () => {
           "```typescript",
           "const x = 1;",
           "```",
-        ].join("\n"),
+        ].join("\n")
       );
     });
   });
@@ -602,7 +681,7 @@ describe("cleanWithStats", () => {
   });
 
   it("returns changed=true when cleaning occurs", () => {
-    const result = cleanWithStats("\x1b[32mcolored\x1b[0m");
+    const result = cleanWithStats("\u001B[32mcolored\u001B[0m");
     expect(result.changed).toBe(true);
   });
 
@@ -612,7 +691,7 @@ describe("cleanWithStats", () => {
   });
 
   it("calculates reductionPercent correctly", () => {
-    const result = cleanWithStats("\x1b[32mhello\x1b[0m");
+    const result = cleanWithStats("\u001B[32mhello\u001B[0m");
     expect(result.reductionPercent).toBe(64);
   });
 });

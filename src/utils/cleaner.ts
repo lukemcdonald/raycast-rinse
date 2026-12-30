@@ -3,19 +3,19 @@ import { stripVTControlCharacters } from "node:util";
 // ─── Regexes ──────────────────────────────────────────────────────────────────
 
 // Unicode box-drawing block: U+2500–U+257F
-const BOX_DRAWING_RE = /[\u2500-\u257F]/g;
+const BOX_DRAWING_RE = /[\u2500-\u257F]/gu;
 
 // Spinner / progress characters (Braille + common spinner frames)
-const SPINNER_RE = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⠁⠂⠄⡀⢀⠠⠐⠈]/g;
+const SPINNER_RE = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⠁⠂⠄⡀⢀⠠⠐⠈]/gu;
 
 // Lines that are purely decorative separators: 3+ of ─ ═ ━ - = ~ * #, spaces allowed between
-const SEPARATOR_LINE_RE = /^\s*(?:[-=~*#─═━]\s*){3,}$/;
+const SEPARATOR_LINE_RE = /^\s*(?:[-=~*#─═━]\s*){3,}$/u;
 
 // Sentence-ending punctuation that signals a line should NOT be joined forward
-const SENTENCE_END_RE = /[.?!:]$/;
+const SENTENCE_END_RE = /[.?!:]$/u;
 
 // List-marker at the start of a line that should NOT be joined onto a previous line
-const LIST_MARKER_RE = /^(\s*[-*>]|\s*\d+\.)\s/;
+const LIST_MARKER_RE = /^(?:\s*[-*>]|\s*\d+\.)\s/u;
 
 // Leading quote-bar / pipe border: optional indent, then a single vertical marker glyph —
 // ASCII |, box-drawing │ (already gone by this point via BOX_DRAWING_RE, kept here so the
@@ -24,20 +24,20 @@ const LIST_MARKER_RE = /^(\s*[-*>]|\s*\d+\.)\s/;
 // Requiring \s+/$ instead of \s* stops a run of block chars (e.g. a "████░░░░ 80%" progress
 // bar) from being nibbled at the front: a real quote marker is always alone on its column,
 // never glued to another bar char.
-const LEADING_PIPE_RE = /^\s*[│|▀-▟](?:\s+|$)/;
-const TRAILING_PIPE_RE = /[\s│|]+$/;
+const LEADING_PIPE_RE = /^\s*[│|▀-▟](?:\s+|$)/u;
+const TRAILING_PIPE_RE = /[\s│|]+$/u;
 
 // Indented non-list line (signals a code block that should not be joined)
-const INDENTED_LINE_RE = /^\s/;
+const INDENTED_LINE_RE = /^\s/u;
 
 // Fenced code block delimiter: ``` with optional language tag, up to 3 spaces of indent
 // (CommonMark). No backticks after the opener, so inline code like ```npm i``` isn't a fence.
-const FENCE_RE = /^ {0,3}```[^`]*$/;
+const FENCE_RE = /^ {0,3}```[^`]*$/u;
 
 // Matches rows with 2+ columns — single-column rows (| content |) are ambiguous with terminal
 // borders and intentionally not matched. Unicode │ is stripped by BOX_DRAWING_RE before this
 // check runs, so only ASCII | remains.
-const TABLE_ROW_RE = /^\s*\|(?:[^|]*\|){2,}\s*$/;
+const TABLE_ROW_RE = /^\s*\|(?:[^|]*\|){2,}\s*$/u;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -60,7 +60,7 @@ function dedent(text: string): string {
     }
 
     // Count of leading spaces; the line is non-blank, so a non-space char always exists.
-    const indent = line.search(/[^ ]/);
+    const indent = line.search(/[^ ]/u);
 
     if (indent < minIndent) {
       minIndent = indent;
@@ -87,7 +87,9 @@ function toggleFence(line: string, inFence: boolean): boolean {
 
 /** Strip ANSI/VT control sequences, box-drawing characters, and spinner glyphs. */
 export function stripArtifacts(text: string): string {
-  return stripVTControlCharacters(text).replace(BOX_DRAWING_RE, "").replace(SPINNER_RE, "");
+  return stripVTControlCharacters(text)
+    .replaceAll(BOX_DRAWING_RE, "")
+    .replaceAll(SPINNER_RE, "");
 }
 
 /**
@@ -99,16 +101,20 @@ export function dedentParagraphs(text: string): string {
   let pending: string[] = [];
   let inFence = false;
 
-  for (const chunk of text.split(/\n\n+/)) {
+  for (const chunk of text.split(/\n\n+/u)) {
     pending.push(chunk);
-    for (const line of chunk.split("\n")) inFence = toggleFence(line, inFence);
+    for (const line of chunk.split("\n")) {
+      inFence = toggleFence(line, inFence);
+    }
     if (!inFence) {
       paragraphs.push(pending.join("\n\n"));
       pending = [];
     }
   }
 
-  if (pending.length > 0) paragraphs.push(pending.join("\n\n"));
+  if (pending.length > 0) {
+    paragraphs.push(pending.join("\n\n"));
+  }
 
   return paragraphs.map(dedent).join("\n\n");
 }
@@ -136,7 +142,9 @@ export function classifyLines(lines: string[]): TaggedLine[] {
       continue;
     }
 
-    const stripped = rawLine.replace(LEADING_PIPE_RE, "").replace(TRAILING_PIPE_RE, "");
+    const stripped = rawLine
+      .replace(LEADING_PIPE_RE, "")
+      .replace(TRAILING_PIPE_RE, "");
 
     if (SEPARATOR_LINE_RE.test(stripped)) {
       continue;
@@ -155,10 +163,10 @@ export function classifyLines(lines: string[]): TaggedLine[] {
 export function joinWrappedLines(lines: TaggedLine[]): string[] {
   const result: string[] = [];
   // Copy so the input is not mutated when we promote merged content forward.
-  const copy = lines.slice();
+  const copy = [...lines];
   let inFence = false;
 
-  for (let i = 0; i < copy.length; i++) {
+  for (let i = 0; i < copy.length; i += 1) {
     const { content: current, kind } = copy[i];
     const next = copy[i + 1];
 
@@ -169,10 +177,14 @@ export function joinWrappedLines(lines: TaggedLine[]): string[] {
     const isTableRow = kind === "table-row";
     const isNextTableRow = next?.kind === "table-row";
     const isNextEmpty = next === undefined || next.content === "";
-    const isIndentedCode = !isFenced && INDENTED_LINE_RE.test(current) && !LIST_MARKER_RE.test(current);
+    const isIndentedCode =
+      !isFenced &&
+      INDENTED_LINE_RE.test(current) &&
+      !LIST_MARKER_RE.test(current);
     const isClauseEnd = SENTENCE_END_RE.test(current);
     const hasCliFlags = current.includes(" -- ");
-    const isNextListItem = next !== undefined && LIST_MARKER_RE.test(next.content);
+    const isNextListItem =
+      next !== undefined && LIST_MARKER_RE.test(next.content);
     const isNextFence = next !== undefined && FENCE_RE.test(next.content);
 
     const canJoin =
@@ -216,7 +228,7 @@ export function normalizeSpacing(text: string): string {
       return wasInFence || inFence ? line.trimEnd() : line.trim();
     })
     .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
+    .replaceAll(/\n{3,}/gu, "\n\n")
     .trim();
 }
 
@@ -242,7 +254,10 @@ export interface CleanResult {
 export function cleanWithStats(input: string): CleanResult {
   const cleaned = cleanText(input);
   const changed = cleaned !== input;
-  const reductionPercent = input.length > 0 ? Math.round(((input.length - cleaned.length) / input.length) * 100) : 0;
+  const reductionPercent =
+    input.length > 0
+      ? Math.round(((input.length - cleaned.length) / input.length) * 100)
+      : 0;
 
   return { changed, cleaned, reductionPercent };
 }

@@ -14,16 +14,23 @@
 
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
+
 import { resolveTarget } from "./ray-target.mjs";
 
 const require = createRequire(import.meta.url);
 const rayBin = require.resolve("@raycast/api/bin/run.js");
 
 const args = process.argv.slice(2);
-const hasExplicitTarget = args.some((arg) => arg === "-t" || arg === "--target" || arg.startsWith("--target="));
+const hasExplicitTarget = args.some(
+  (arg) => arg === "-t" || arg === "--target" || arg.startsWith("--target=")
+);
 const target = hasExplicitTarget ? undefined : resolveTarget();
 
-const child = spawn(process.execPath, [rayBin, ...args, ...(target ? ["-t", target] : [])], { stdio: "inherit" });
+const child = spawn(
+  process.execPath,
+  [rayBin, ...args, ...(target ? ["-t", target] : [])],
+  { stdio: "inherit" }
+);
 
 child.on("exit", (code, signal) => process.exit(signal ? 1 : (code ?? 0)));
 child.on("error", (error) => {

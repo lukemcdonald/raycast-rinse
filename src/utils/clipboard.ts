@@ -1,8 +1,12 @@
 import { Clipboard, showHUD } from "@raycast/api";
-import { cleanWithStats, type CleanResult } from "./cleaner";
+
+import { cleanWithStats } from "./cleaner";
+import type { CleanResult } from "./cleaner";
 
 export type ClipboardCleanResult =
-  { result: CleanResult; status: "cleaned" } | { status: "empty" } | { status: "unchanged"; text: string };
+  | { result: CleanResult; status: "cleaned" }
+  | { status: "empty" }
+  | { status: "unchanged"; text: string };
 
 export async function readAndClean(): Promise<ClipboardCleanResult> {
   const { text } = await Clipboard.read();
@@ -32,13 +36,15 @@ export function buildHudText(reductionPercent: number): string {
   return "Rinsed";
 }
 
-type CleanHandlers = {
+interface CleanHandlers {
   onCleaned: (result: CleanResult) => Promise<void>;
   onUnchanged?: (text: string) => Promise<void>;
-};
+}
 
 /** Shared empty / unchanged HUD handling for no-view clipboard commands. */
-export async function runClipboardClean(handlers: CleanHandlers): Promise<void> {
+export async function runClipboardClean(
+  handlers: CleanHandlers
+): Promise<void> {
   const outcome = await readAndClean();
 
   if (outcome.status === "empty") {
