@@ -3,7 +3,7 @@ import { Clipboard, showHUD } from "@raycast/api";
 import { cleanWithStats } from "./cleaner";
 import type { CleanResult } from "./cleaner";
 
-export type ClipboardCleanResult =
+type ClipboardCleanResult =
   | { result: CleanResult; status: "cleaned" }
   | { status: "empty" }
   | { status: "unchanged"; text: string };

@@ -41,9 +41,9 @@ const TABLE_ROW_RE = /^\s*\|(?:[^|]*\|){2,}\s*$/u;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type LineKind = "table-row" | "text";
+type LineKind = "table-row" | "text";
 
-export interface TaggedLine {
+interface TaggedLine {
   content: string;
   kind: LineKind;
 }
