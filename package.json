@@ -43,13 +43,14 @@
     "@raycast/api": "^2.18.1"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.2.0",
     "@types/node": "26.6.12",
-    "eslint": "^10.17.0",
-    "fallow": "^3.59.1",
-    "prettier": "^3.10.3",
+    "fallow": "^4.1.0",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "skills-npm": "^4.2.0",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
+    "ultracite": "^8.4.3",
     "vitest": "^5.1.2"
   },
   "engines": {
@@ -58,15 +59,14 @@
   "scripts": {
     "audit:code": "fallow audit && fallow health --score --hotspots --summary",
     "build": "node scripts/ray.mjs build",
+    "check": "ultracite check",
     "dev": "node scripts/ray.mjs develop",
-    "format:fix": "prettier --write .",
-    "lint": "ray lint",
-    "lint:fix": "ray lint --fix",
+    "fix": "ultracite fix",
+    "lint": "npm run check && ray lint",
     "prepare": "skills-npm --agents cursor,claude-code --yes",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "gh repo sync lukemcdonald/raycast-extensions && npm run pull-contributions && npx @raycast/api@latest publish",
     "pull-contributions": "npx @raycast/api@latest pull-contributions",
-    "style": "npm run format:fix && npm run lint:fix",
     "test": "vitest",
     "test:run": "vitest run",
     "test:update": "vitest run -u",

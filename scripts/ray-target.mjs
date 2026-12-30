@@ -1,13 +1,19 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 
 export const BETA_APP = "Raycast Beta.app";
 export const STABLE_APP = "Raycast.app";
 
 /** Both apps can live in /Applications or in a per user ~/Applications. */
-export function isInstalled(app, { existsSync: exists = existsSync, homedir: home = homedir } = {}) {
-  return exists(join("/Applications", app)) || exists(join(home(), "Applications", app));
+export function isInstalled(
+  app,
+  { existsSync: exists = existsSync, homedir: home = homedir } = {}
+) {
+  return (
+    exists(path.join("/Applications", app)) ||
+    exists(path.join(home(), "Applications", app))
+  );
 }
 
 /** Returns the `-t` value to append, or undefined to leave the CLI on its default target. */
@@ -21,9 +27,10 @@ export function resolveTarget({
   }
 
   // Prefer stable whenever it is present so existing setups behave exactly as before.
-  if (platform !== "darwin" || checkInstalled(STABLE_APP)) {
-    return undefined;
-  }
+  const needsBetaTarget =
+    platform === "darwin" &&
+    !checkInstalled(STABLE_APP) &&
+    checkInstalled(BETA_APP);
 
-  return checkInstalled(BETA_APP) ? "x" : undefined;
+  return needsBetaTarget ? "x" : undefined;
 }

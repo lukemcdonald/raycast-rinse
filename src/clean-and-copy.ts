@@ -1,4 +1,5 @@
 import { Clipboard, showHUD } from "@raycast/api";
+
 import { buildHudText, runClipboardClean } from "./utils/clipboard";
 
 export default async function main() {

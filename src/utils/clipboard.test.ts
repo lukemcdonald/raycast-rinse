@@ -1,6 +1,13 @@
 import { Clipboard, showHUD } from "@raycast/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HUD_EMPTY, HUD_UNCHANGED, buildHudText, readAndClean, runClipboardClean } from "./clipboard";
+
+import {
+  HUD_EMPTY,
+  HUD_UNCHANGED,
+  buildHudText,
+  readAndClean,
+  runClipboardClean,
+} from "./clipboard";
 
 vi.mock("@raycast/api", () => ({
   Clipboard: {
@@ -26,11 +33,16 @@ describe("readAndClean", () => {
 
   it("returns unchanged when text requires no cleaning", async () => {
     vi.mocked(Clipboard.read).mockResolvedValueOnce({ text: "Clean text." });
-    await expect(readAndClean()).resolves.toEqual({ status: "unchanged", text: "Clean text." });
+    await expect(readAndClean()).resolves.toEqual({
+      status: "unchanged",
+      text: "Clean text.",
+    });
   });
 
   it("returns cleaned result when text is modified", async () => {
-    vi.mocked(Clipboard.read).mockResolvedValueOnce({ text: "\x1b[32mhello\x1b[0m" });
+    vi.mocked(Clipboard.read).mockResolvedValueOnce({
+      text: "\u001B[32mhello\u001B[0m",
+    });
     const result = await readAndClean();
     expect(result.status).toBe("cleaned");
     if (result.status === "cleaned") {
@@ -65,7 +77,9 @@ describe("runClipboardClean", () => {
   });
 
   it("runs onCleaned for rinsed text", async () => {
-    vi.mocked(Clipboard.read).mockResolvedValueOnce({ text: "\x1b[32mhello\x1b[0m" });
+    vi.mocked(Clipboard.read).mockResolvedValueOnce({
+      text: "\u001B[32mhello\u001B[0m",
+    });
     const onCleaned = vi.fn();
 
     await runClipboardClean({ onCleaned });
@@ -74,7 +88,7 @@ describe("runClipboardClean", () => {
       expect.objectContaining({
         cleaned: "hello",
         changed: true,
-      }),
+      })
     );
   });
 });
